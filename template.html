@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Session Transplant — localStorage sync bookmarklet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+{{STYLES}}
+</style>
+</head>
+<body>
+<main>
+
+  <div class="meta">
+    <span><span class="dot"></span>SESSION-TRANSPLANT / V1.0</span>
+    <span>LOCALSTORAGE × TAB-TO-TAB</span>
+  </div>
+
+  <h1>Session<span class="slash">/</span>Transplant</h1>
+  <p class="tagline">
+    One bookmarklet. Two tabs. Copy <code style="background:var(--paper-2);padding:1px 5px;">localStorage</code>
+    from prod, paste into local, reload. No DevTools shuffle.
+  </p>
+
+  <!-- ============ 01 CONFIGURE ============ -->
+  <section class="section">
+    <div class="num">01</div>
+    <div>
+      <h2>Configure</h2>
+      <p>Edit once, keep forever. The bookmarklet below regenerates live as you type.</p>
+      <div class="config">
+        <div class="field">
+          <label>Prod host contains <span class="hint">// source tab</span></label>
+          <input id="prodHost" type="text" value="prod-portal.example.com" />
+        </div>
+        <div class="field">
+          <label>Local host contains <span class="hint">// target tab</span></label>
+          <input id="localHost" type="text" value="localhost" />
+        </div>
+        <div class="field">
+          <label>Storage</label>
+          <select id="storage">
+            <option value="local">localStorage</option>
+            <option value="session">sessionStorage</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Keys <span class="hint">// comma-separated, blank = all</span></label>
+          <input id="keys" type="text" value="session_token, environment" placeholder="session_token, environment, tenant_id" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 INSTALL ============ -->
+  <section class="section">
+    <div class="num">02</div>
+    <div>
+      <h2>Install</h2>
+      <p>Show your browser's bookmarks bar (<kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>), then drag the tag below onto it.</p>
+      <div class="install-zone">
+        <span class="caption">▼ DRAG THIS TO YOUR BOOKMARKS BAR ▼</span>
+        <a id="bmLink" class="bm-link" href="javascript:void(0)" draggable="true">Session Transplant</a>
+        <span class="bm-hint">
+          <strong>Right-click</strong> the bookmark afterward to rename it if you want.
+          Edit the fields above and re-drag anytime to update the installed bookmark.
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 USE ============ -->
+  <section class="section">
+    <div class="num">03</div>
+    <div>
+      <h2>Use</h2>
+      <ol class="steps">
+        <li>Open the <strong>production portal</strong>. Log in as usual. Click the <strong>Session Transplant</strong> bookmark.
+          It reads your configured keys and copies them to the clipboard as JSON.</li>
+        <li>Switch to the <strong>local portal</strong> tab. Click the same bookmark.
+          It reads the clipboard, previews what's about to change, and on confirm writes to storage + reloads.</li>
+      </ol>
+      <p style="margin-top:20px;">
+        First run on a new browser may prompt for clipboard permission — grant it once, you're done.
+        Works in Chrome, Edge, Firefox, Safari on HTTPS and on <code>localhost</code>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ SOURCE ============ -->
+  <details class="source">
+    <summary>View generated source</summary>
+    <pre id="sourceView"></pre>
+  </details>
+
+  <footer>
+    <span>SESSION-TRANSPLANT · SINGLE-FILE · NO TRACKING · NO NETWORK</span>
+    <span id="updated">UPDATED —</span>
+  </footer>
+
+</main>
+
+<script>
+// Bookmarklet source, embedded as a string constant by build.js
+{{BOOKMARKLET_TEMPLATE}}
+
+// Page-side generator logic
+{{APP_JS}}
+</script>
+</body>
+</html>

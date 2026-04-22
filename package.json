@@ -1,0 +1,12 @@
+{
+  "name": "session-transplant",
+  "version": "1.0.0",
+  "description": "Bookmarklet generator for syncing browser storage between tabs.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js --watch",
+    "serve": "npx --yes serve dist"
+  }
+}

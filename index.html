@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Session Transplant — localStorage sync bookmarklet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper:   #f4efe4;
+  --paper-2: #ebe4d3;
+  --ink:     #1a1410;
+  --ink-2:   #4a3f35;
+  --ink-3:   #8a7f70;
+  --accent:  #d94f2b;
+  --line:    #c9bfa8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.55;
+  min-height: 100vh;
+}
+
+/* Subtle paper grain */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(26,20,16,0.03) 0%, transparent 40%),
+    radial-gradient(circle at 80% 70%, rgba(217,79,43,0.025) 0%, transparent 50%);
+  z-index: 0;
+}
+body::after {
+  content: "";
+  position: fixed; inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.08 0 0 0 0 0.06 0 0 0 0.08 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+  z-index: 0;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 56px 40px 120px;
+}
+
+/* Top meta bar */
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+  margin-bottom: 48px;
+}
+.meta .dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  margin-right: 8px;
+  transform: translateY(-1px);
+}
+
+/* Hero */
+h1 {
+  font-weight: 600;
+  font-size: clamp(44px, 7vw, 84px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin-bottom: 20px;
+}
+h1 .slash { color: var(--accent); font-weight: 400; padding: 0 0.05em; }
+.tagline {
+  font-size: 17px;
+  color: var(--ink-2);
+  max-width: 56ch;
+  margin-bottom: 72px;
+}
+
+/* Section numbering */
+.section {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 32px;
+  padding: 40px 0;
+  border-top: 1px solid var(--line);
+}
+.section .num {
+  font-size: 32px;
+  font-weight: 300;
+  color: var(--accent);
+  letter-spacing: -0.02em;
+  padding-top: 4px;
+}
+.section h2 {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-bottom: 20px;
+  color: var(--ink);
+}
+.section p {
+  color: var(--ink-2);
+  margin-bottom: 16px;
+  max-width: 70ch;
+}
+.section p code {
+  background: var(--paper-2);
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 0.9em;
+  color: var(--ink);
+}
+
+/* Config form */
+.config {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 40px;
+  margin-top: 24px;
+}
+.field { display: flex; flex-direction: column; }
+.field.wide { grid-column: 1 / -1; }
+.field label {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.field label .hint {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-3);
+  font-weight: 400;
+  margin-left: 8px;
+}
+.field input, .field select {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s;
+}
+.field input:focus, .field select:focus {
+  border-bottom-color: var(--accent);
+}
+.field input::placeholder { color: var(--ink-3); }
+
+/* Install: the draggable bookmarklet */
+.install-zone {
+  margin-top: 28px;
+  padding: 36px;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 9px,
+      rgba(26,20,16,0.035) 9px 10px
+    ),
+    var(--paper-2);
+  border: 1px dashed var(--ink-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+.install-zone .caption {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.bm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 14px 24px 14px 20px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  border-radius: 2px;
+  cursor: grab;
+  position: relative;
+  user-select: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 4px 4px 0 var(--accent);
+}
+.bm-link:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--accent);
+}
+.bm-link:active { cursor: grabbing; }
+.bm-link::before {
+  content: "⌘";
+  display: inline-block;
+  width: 20px; height: 20px;
+  background: var(--accent);
+  border-radius: 50%;
+  color: var(--ink);
+  text-align: center;
+  line-height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.bm-hint {
+  font-size: 13px;
+  color: var(--ink-2);
+  max-width: 60ch;
+}
+.bm-hint strong { color: var(--ink); font-weight: 600; }
+
+/* Steps */
+ol.steps {
+  list-style: none;
+  counter-reset: step;
+  margin-top: 16px;
+}
+ol.steps li {
+  counter-increment: step;
+  padding: 10px 0 10px 44px;
+  position: relative;
+  color: var(--ink-2);
+}
+ol.steps li::before {
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  left: 0; top: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+ol.steps li strong { color: var(--ink); font-weight: 600; }
+ol.steps kbd {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 1px 7px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+/* Source block */
+details.source {
+  margin-top: 40px;
+  border-top: 1px solid var(--line);
+  padding-top: 40px;
+}
+details.source summary {
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+details.source summary::-webkit-details-marker { display: none; }
+details.source summary::before {
+  content: "→";
+  color: var(--accent);
+  transition: transform 0.2s;
+}
+details.source[open] summary::before { transform: rotate(90deg); }
+details.source pre {
+  margin-top: 20px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 24px;
+  border-radius: 2px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+details.source pre .kw { color: #f0a030; }
+details.source pre .str { color: #a8d08d; }
+details.source pre .cm { color: var(--ink-3); font-style: italic; }
+
+/* Footer note */
+footer {
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-3);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  main { padding: 32px 20px 80px; }
+  .section { grid-template-columns: 1fr; gap: 16px; }
+  .section .num { font-size: 24px; }
+  .config { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+<main>
+
+  <div class="meta">
+    <span><span class="dot"></span>SESSION-TRANSPLANT / V1.0</span>
+    <span>LOCALSTORAGE × TAB-TO-TAB</span>
+  </div>
+
+  <h1>Session<span class="slash">/</span>Transplant</h1>
+  <p class="tagline">
+    One bookmarklet. Two tabs. Copy <code style="background:var(--paper-2);padding:1px 5px;">localStorage</code>
+    from prod, paste into local, reload. No DevTools shuffle.
+  </p>
+
+  <!-- ============ 01 CONFIGURE ============ -->
+  <section class="section">
+    <div class="num">01</div>
+    <div>
+      <h2>Configure</h2>
+      <p>Edit once, keep forever. The bookmarklet below regenerates live as you type.</p>
+      <div class="config">
+        <div class="field">
+          <label>Prod host contains <span class="hint">// source tab</span></label>
+          <input id="prodHost" type="text" value="prod-portal.example.com" />
+        </div>
+        <div class="field">
+          <label>Local host contains <span class="hint">// target tab</span></label>
+          <input id="localHost" type="text" value="localhost" />
+        </div>
+        <div class="field">
+          <label>Storage</label>
+          <select id="storage">
+            <option value="local">localStorage</option>
+            <option value="session">sessionStorage</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Keys <span class="hint">// comma-separated, blank = all</span></label>
+          <input id="keys" type="text" value="session_token, environment" placeholder="session_token, environment, tenant_id" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 INSTALL ============ -->
+  <section class="section">
+    <div class="num">02</div>
+    <div>
+      <h2>Install</h2>
+      <p>Show your browser's bookmarks bar (<kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>), then drag the tag below onto it.</p>
+      <div class="install-zone">
+        <span class="caption">▼ DRAG THIS TO YOUR BOOKMARKS BAR ▼</span>
+        <a id="bmLink" class="bm-link" href="javascript:void(0)" draggable="true">Session Transplant</a>
+        <span class="bm-hint">
+          <strong>Right-click</strong> the bookmark afterward to rename it if you want.
+          Edit the fields above and re-drag anytime to update the installed bookmark.
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 USE ============ -->
+  <section class="section">
+    <div class="num">03</div>
+    <div>
+      <h2>Use</h2>
+      <ol class="steps">
+        <li>Open the <strong>production portal</strong>. Log in as usual. Click the <strong>Session Transplant</strong> bookmark.
+          It reads your configured keys and copies them to the clipboard as JSON.</li>
+        <li>Switch to the <strong>local portal</strong> tab. Click the same bookmark.
+          It reads the clipboard, previews what's about to change, and on confirm writes to storage + reloads.</li>
+      </ol>
+      <p style="margin-top:20px;">
+        First run on a new browser may prompt for clipboard permission — grant it once, you're done.
+        Works in Chrome, Edge, Firefox, Safari on HTTPS and on <code>localhost</code>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ SOURCE ============ -->
+  <details class="source">
+    <summary>View generated source</summary>
+    <pre id="sourceView"></pre>
+  </details>
+
+  <footer>
+    <span>SESSION-TRANSPLANT · SINGLE-FILE · NO TRACKING · NO NETWORK</span>
+    <span id="updated">UPDATED —</span>
+  </footer>
+
+</main>
+
+<script>
+// Bookmarklet source, embedded as a string constant by build.js
+const BOOKMARKLET_TEMPLATE = "/**\n * session-transplant — bookmarklet body\n *\n * This file is pulled in by build.js as a STRING CONSTANT and embedded in the\n * generated page. At runtime, the page-side code (app.js) replaces the\n * literal token `__CONFIG__` with a JSON object carrying the user's config,\n * then URL-encodes the whole thing into a `javascript:` bookmark URL.\n *\n * Keep this file:\n *   - Plain ES5-compatible (widest browser support for bookmarklets).\n *   - Self-contained (no external references — it runs in whatever page it's invoked on).\n *   - Free of any `\\n` inside template literals (bookmarklet URLs get weird with newlines).\n */\n(function () {\n  var C = __CONFIG__;\n  var store = C.storage === 'session' ? sessionStorage : localStorage;\n  var host = location.hostname;\n\n  function collect() {\n    if (!C.keys.length) {\n      var all = {};\n      for (var i = 0; i < store.length; i++) {\n        var k = store.key(i);\n        all[k] = store.getItem(k);\n      }\n      return all;\n    }\n    var out = {};\n    C.keys.forEach(function (k) {\n      var v = store.getItem(k);\n      if (v !== null) out[k] = v;\n    });\n    return out;\n  }\n\n  function copyMode() {\n    var payload = collect();\n    var json = JSON.stringify(payload);\n    var keys = Object.keys(payload);\n    if (!keys.length) {\n      alert('No matching keys found in ' + C.storage + 'Storage on ' + host);\n      return;\n    }\n    navigator.clipboard.writeText(json).then(\n      function () {\n        alert('\\u2713 Copied ' + keys.length + ' key(s) to clipboard:\\n\\n' + keys.join('\\n'));\n      },\n      function () {\n        prompt('Clipboard blocked. Copy manually:', json);\n      }\n    );\n  }\n\n  function pasteMode() {\n    navigator.clipboard.readText().then(\n      function (text) {\n        var data;\n        try {\n          data = JSON.parse(text);\n        } catch (e) {\n          alert('Clipboard does not contain JSON from a copy run.');\n          return;\n        }\n        var entries = Object.entries(data);\n        var preview = entries.map(function (entry) {\n          var s = String(entry[1]);\n          return entry[0] + '=' + s.slice(0, 40) + (s.length > 40 ? '\\u2026' : '');\n        }).join('\\n');\n        if (!confirm('Write ' + entries.length + ' key(s) to ' + C.storage + 'Storage:\\n\\n' + preview + '\\n\\nProceed and reload?')) return;\n        entries.forEach(function (entry) {\n          store.setItem(entry[0], entry[1]);\n        });\n        location.reload();\n      },\n      function (err) {\n        alert('Clipboard read blocked: ' + err + '\\n\\nYour browser may need permission the first time.');\n      }\n    );\n  }\n\n  if (C.prodHost && host.indexOf(C.prodHost) !== -1) copyMode();\n  else if (C.localHost && host.indexOf(C.localHost) !== -1) pasteMode();\n  else alert('Host \"' + host + '\" matches neither prod (\"' + C.prodHost + '\") nor local (\"' + C.localHost + '\").');\n})();\n";
+
+// Page-side generator logic
+/**
+ * app.js — page-side generator logic
+ *
+ * Wires up the config form, rebuilds the bookmarklet URL on every input change,
+ * and renders a preview of the generated source.
+ *
+ * Depends on:
+ *   - BOOKMARKLET_TEMPLATE  — const string, injected above this block by build.js
+ */
+(function () {
+  const $ = function (id) { return document.getElementById(id); };
+  const fields = ['prodHost', 'localHost', 'storage', 'keys'].map($);
+  const link = $('bmLink');
+  const sourceView = $('sourceView');
+  const updated = $('updated');
+
+  /**
+   * Produce the final bookmarklet source by substituting the runtime config
+   * into the template (read from a string constant injected at build time).
+   */
+  function buildSource(cfg) {
+    return BOOKMARKLET_TEMPLATE.split('__CONFIG__').join(JSON.stringify(cfg));
+  }
+
+  /** Lightweight syntax coloring for the <pre> preview. */
+  function prettyPrint(src) {
+    return src
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/(\/\/[^\n]*)/g, '<span class="cm">$1</span>')
+      .replace(/\b(function|var|if|else|return|try|catch|for|new|this)\b/g, '<span class="kw">$1</span>')
+      .replace(/('[^']*'|"[^"]*")/g, '<span class="str">$1</span>');
+  }
+
+  function regenerate() {
+    const cfg = {
+      prodHost:  $('prodHost').value.trim(),
+      localHost: $('localHost').value.trim(),
+      storage:   $('storage').value,
+      keys:      $('keys').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+    };
+    const src = buildSource(cfg);
+    link.href = 'javascript:' + encodeURIComponent(src);
+    sourceView.innerHTML = prettyPrint(src);
+    updated.textContent = 'UPDATED — ' + new Date().toLocaleTimeString();
+  }
+
+  fields.forEach(function (f) { f.addEventListener('input', regenerate); });
+  fields.forEach(function (f) { f.addEventListener('change', regenerate); });
+  regenerate();
+})();
+
+</script>
+</body>
+</html>
